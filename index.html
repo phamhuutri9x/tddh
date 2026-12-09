@@ -202,6 +202,16 @@
 
         <input id="diskJsonFileInput" type="file" accept=".json,application/json" class="hidden" />
 
+        <button
+          id="btnOpenSomBookmarkletModal"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
+          title="Tạo nút Bookmarklet Đồng bộ NewCRM lên thanh dấu trang trình duyệt"
+        >
+          <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+          <span>Đồng bộ SOM</span>
+        </button>
+
         <div class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold">
           <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
           <span>Tổng đơn:</span>
@@ -1251,6 +1261,53 @@
     </div>
   </div>
 
+  <!-- Modal Tạo Bookmarklet Đồng bộ SOM / NewCRM -->
+  <div id="somBookmarkletModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl fade-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="bookmark-plus" class="w-5 h-5 text-emerald-600"></i>
+          <h3 class="text-base font-bold text-slate-900">Tạo Bookmarklet Đồng bộ SOM (NewCRM)</h3>
+        </div>
+        <button id="btnCloseSomModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-4">
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5">
+          <p class="text-xs text-slate-700 leading-relaxed">
+            <strong>Cách nhanh nhất (khi đổi máy / trình duyệt mới):</strong><br />
+            1. Nhấn <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[11px]">Ctrl + Shift + B</kbd> để hiện thanh dấu trang Chrome.<br />
+            2. <strong>Kéo thả</strong> nút màu vàng dưới đây lên thanh dấu trang — đã gắn sẵn tài khoản <strong id="somBookmarkletUserLabel">167806</strong> &amp; Firebase Realtime:
+          </p>
+          <div class="flex items-center justify-center py-1">
+            <a
+              id="somBookmarkletDragLink"
+              href="#"
+              draggable="true"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold text-sm shadow-md border-2 border-dashed border-amber-600 cursor-grab active:cursor-grabbing select-none"
+            >
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              <span>Đồng bộ NewCRM</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-700">Hoặc chép mã URL để tạo thủ công:</label>
+            <button id="btnCopySomBookmarklet" type="button" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">Chép mã Bookmarklet</button>
+          </div>
+          <textarea id="somBookmarkletCode" readonly rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-[11px] font-mono text-slate-700 focus:outline-none"></textarea>
+        </div>
+
+        <div class="flex justify-end pt-2 border-t border-slate-100">
+          <button id="btnDoneSomModal" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100">Đóng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Cấu hình Đồng bộ GitHub Repo -->
   <div id="githubConfigModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl fade-in max-h-[90vh] overflow-y-auto">
@@ -1978,6 +2035,14 @@
       const githubModalStatusBadge = document.getElementById('githubModalStatusBadge');
       const btnDisconnectGithub = document.getElementById('btnDisconnectGithub');
       const btnPushGithubNow = document.getElementById('btnPushGithubNow');
+      const btnOpenSomBookmarkletModal = document.getElementById('btnOpenSomBookmarkletModal');
+      const somBookmarkletModal = document.getElementById('somBookmarkletModal');
+      const btnCloseSomModal = document.getElementById('btnCloseSomModal');
+      const btnDoneSomModal = document.getElementById('btnDoneSomModal');
+      const somBookmarkletDragLink = document.getElementById('somBookmarkletDragLink');
+      const somBookmarkletCode = document.getElementById('somBookmarkletCode');
+      const somBookmarkletUserLabel = document.getElementById('somBookmarkletUserLabel');
+      const btnCopySomBookmarklet = document.getElementById('btnCopySomBookmarklet');
       let githubSaveTimer = null;
       const btnPickDiskFolder = document.getElementById('btnPickDiskFolder');
       const diskFolderLabel = document.getElementById('diskFolderLabel');
@@ -6716,6 +6781,119 @@ function capQuyenDriveVaMail() {
             firebaseConfigModal.classList.add('hidden');
             showToast('Đã kết nối Firebase Realtime Database!', 'success');
           }
+        });
+      }
+
+      function buildSomBookmarkletHref() {
+        const cfg = getFirebaseConfigObj() || {
+          databaseURL: 'https://theodoidonhang-59763-default-rtdb.asia-southeast1.firebasedatabase.app',
+          namespace: 'callcenter',
+          syncScope: 'user'
+        };
+        const dbUrl = String(cfg.databaseURL || '').replace(/\/+$/, '');
+        const ns = getFirebaseNamespace(cfg);
+        const curUser = state.currentUser || '167806';
+        const scopeKey = getFirebaseOrdersScopeKey(cfg, curUser);
+        const fbEndpoint = `${dbUrl}/${ns}/orders/${scopeKey}.json`;
+        const safeUser = curUser.replace(/'/g, "\\'");
+        const safeFb = fbEndpoint.replace(/'/g, "\\'");
+
+        const scriptBody = `(async function(){`
+          + `var FB='${safeFb}';`
+          + `var user='${safeUser}';`
+          + `var toast=function(msg,ok){var d=document.createElement('div');d.textContent=msg;d.style.cssText='position:fixed;top:16px;right:16px;z-index:999999;padding:12px 16px;border-radius:12px;font:600 13px/1.4 sans-serif;color:#fff;box-shadow:0 10px 25px rgba(0,0,0,.25);background:'+(ok?'#059669':'#dc2626');document.body.appendChild(d);setTimeout(function(){d.remove();},5500);};`
+          + `var txt=(document.body.innerText||'').replace(/\\u00a0/g,' ');`
+          + `var cd='';`
+          + `Array.from(document.querySelectorAll('span.text-lg')).some(function(el){var m=(el.textContent||'').match(/\\b\\d{3}CD[A-Z0-9]{8,}\\b/i);if(m){cd=m[0].toUpperCase();return true;}return false;});`
+          + `if(!cd){var qsCd=new URLSearchParams(location.search).get('detailID')||'';var mCd=txt.match(/\\b\\d{3}CD[A-Z0-9]{8,}\\b/i);cd=(qsCd||(mCd?mCd[0]:'')).toUpperCase();}`
+          + `if(!cd){toast('Không tìm thấy mã đơn CD trên trang này!',false);return;}`
+          + `var custName='';`
+          + `Array.from(document.querySelectorAll('div.flex.items-center.gap-2>span.text-lg')).some(function(el){var t=(el.textContent||'').trim();if(t&&!/^\\d{8,11}$/.test(t)&&!/\\d{3}CD/i.test(t)&&!/ngày tạo/i.test(t)){custName=t;return true;}return false;});`
+          + `var phone='';`
+          + `Array.from(document.querySelectorAll('span.text-lg.flex.items-center.gap-2')).some(function(el){var m=(el.textContent||'').match(/\\b0\\d{8,10}\\b/);if(m){phone=m[0];return true;}return false;});`
+          + `if(!phone){var mp=txt.match(/\\b0\\d{8,10}\\b/);if(mp)phone=mp[0];}`
+          + `var customerStr=(custName&&phone)?(custName+' - '+phone):(custName||phone||'Chưa rõ thông tin khách');`
+          + `var soArr=[];`
+          + `Array.from(document.querySelectorAll('span.text-blue-800')).forEach(function(el){var ms=(el.textContent||'').match(/\\b\\d{4,6}SO[A-Z0-9]{8,}\\b/gi);if(ms)ms.forEach(function(s){soArr.push(s.toUpperCase());});});`
+          + `if(!soArr.length){var mSo=txt.match(/\\b\\d{4,6}SO[A-Z0-9]{8,}\\b/gi);if(mSo)mSo.forEach(function(s){soArr.push(s.toUpperCase());});}`
+          + `var soList=Array.from(new Set(soArr));`
+          + `var prodArr=[];`
+          + `Array.from(document.querySelectorAll('div.min-w-0.flex-1 h1')).forEach(function(el){if(el.closest('[aria-hidden="true"]'))return;var cls=el.className||'';if(/font-bold/.test(cls)&&/text-black/.test(cls)){var t=(el.textContent||'').trim();if(t)prodArr.push(t);}});`
+          + `var prodList=Array.from(new Set(prodArr));`
+          + `var createdIso=new Date().toISOString();`
+          + `var createdTxt='';`
+          + `Array.from(document.querySelectorAll('div.pr-28')).some(function(box){if(/ngày tạo phiếu/i.test(box.textContent||'')){var sp=box.querySelectorAll('span.text-lg');for(var i=0;i<sp.length;i++){var t=(sp[i].textContent||'').trim();if(/\\d{1,2}\\/\\d{1,2}\\/\\d{4}/.test(t)){createdTxt=t;return true;}}}return false;});`
+          + `if(!createdTxt){var mc=txt.match(/Ng[aà]y t[aạ]o phi[eế]u\\s*:?\\s*(\\d{1,2}\\/\\d{1,2}\\/\\d{4}\\s+\\d{1,2}:\\d{2})/i);if(mc)createdTxt=mc[1];}`
+          + `if(createdTxt){var cm=createdTxt.match(/(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})\\s+(\\d{1,2}):(\\d{2})/);if(cm){var cdObj=new Date(+cm[3],+cm[2]-1,+cm[1],+cm[4],+cm[5]);if(!isNaN(cdObj.getTime()))createdIso=cdObj.toISOString();}}`
+          + `var deliv='',bestTs=Infinity;`
+          + `var pushDeliv=function(str){var m1=str.match(/(\\d{1,2}):(\\d{2})\\s+(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/);var m2=str.match(/(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})\\s+(\\d{1,2}):(\\d{2})/);var d,m,y,hh,mm;if(m1){hh=m1[1];mm=m1[2];d=m1[3];m=m1[4];y=m1[5];}else if(m2){d=m2[1];m=m2[2];y=m2[3];hh=m2[4];mm=m2[5];}else return;var ts=new Date(+y,+m-1,+d,+hh,+mm).getTime();if(!isNaN(ts)&&ts<bestTs){bestTs=ts;deliv=('0'+d).slice(-2)+'/'+('0'+m).slice(-2)+'/'+y+' '+('0'+hh).slice(-2)+':'+mm;}};`
+          + `Array.from(document.querySelectorAll('span.text-blue-800')).forEach(function(el){pushDeliv((el.textContent||'').trim());});`
+          + `if(!deliv){var mDs=txt.match(/Giao l[uú]c\\s*:?\\s*(?:\\d{1,2}:\\d{2}\\s+\\d{1,2}\\/\\d{1,2}\\/\\d{4}|\\d{1,2}\\/\\d{1,2}\\/\\d{4}\\s+\\d{1,2}:\\d{2})/gi);if(mDs)mDs.forEach(pushDeliv);}`
+          + `var stepDefs=[{key:'nhap_tra',label:'Nhập trả',rx:/^nh[aậ]p\\s*tr[aả]$/i},{key:'da_huy',label:'Đã hủy',rx:/^đ[aã]\\s*h[uủ]y$/i},{key:'hoan_tat',label:'Hoàn tất',rx:/^ho[aà]n\\s*t[aấ]t$/i},{key:'dang_xu_ly',label:'Đang xử lý',rx:/^đang\\s*x[uử]\\s*l[yý]$/i},{key:'da_chuyen_erp',label:'Đã chuyển ERP',rx:/^đ[aã]\\s*chuy[eể]n\\s*erp$/i}];`
+          + `var greenLabels=Array.from(document.querySelectorAll('.progress-label')).filter(function(el){return /text-green|text-emerald/.test(el.className||'');});`
+          + `var activeStep='',activeStepLabel='';`
+          + `for(var si=0;si<stepDefs.length;si++){var sd=stepDefs[si];if(greenLabels.some(function(el){return sd.rx.test((el.textContent||'').trim());})){activeStep=sd.key;activeStepLabel=sd.label;break;}}`
+          + `var checkedTexts=[];`
+          + `Array.from(document.querySelectorAll('label.ant-checkbox-wrapper')).forEach(function(lbl){var isOn=lbl.classList.contains('ant-checkbox-wrapper-checked')||lbl.classList.contains('status-checkbox-green')||!!lbl.querySelector('.ant-checkbox-checked,input:checked');if(!isOn)return;var t=(lbl.textContent||'').trim();if(!t&&lbl.nextElementSibling)t=(lbl.nextElementSibling.textContent||'').trim();if(!t&&lbl.nextSibling)t=(lbl.nextSibling.textContent||'').trim();if(!t&&lbl.parentElement&&lbl.parentElement.querySelectorAll('label.ant-checkbox-wrapper').length===1)t=(lbl.parentElement.innerText||'').trim();if(t)checkedTexts.push(t);});`
+          + `var hasTick=function(rx){return checkedTexts.some(function(t){return rx.test(t);});};`
+          + `var chkDaXuat=hasTick(/đ[aã]\\s*xu[aấ]t/i),chkDaGiao=hasTick(/đ[aã]\\s*giao/i),chkDaHuy=hasTick(/đ[aã]\\s*h[uủ]y/i),anyChecked=checkedTexts.length>0;`
+          + `var erp='tao_moi',erpLabel='Tạo mới';`
+          + `if(activeStep==='nhap_tra'&&(chkDaXuat||chkDaGiao)){erp='nhap_tra';erpLabel='Nhập trả';}`
+          + `else if(activeStep==='da_huy'&&chkDaHuy){erp='da_huy';erpLabel='Đã hủy';}`
+          + `else if((activeStep==='hoan_tat'||activeStep==='da_chuyen_erp')&&chkDaXuat&&chkDaGiao){erp='hoan_tat';erpLabel='Hoàn tất';}`
+          + `else if(activeStep==='da_chuyen_erp'&&chkDaXuat){erp='da_xuat';erpLabel='Đã xuất';}`
+          + `else if(activeStep==='da_chuyen_erp'&&!anyChecked){erp='tao_moi';erpLabel='Tạo mới';}`
+          + `else if(activeStep==='nhap_tra'){erp='nhap_tra';erpLabel='Nhập trả';}`
+          + `else if(activeStep==='da_huy'){erp='da_huy';erpLabel='Đã hủy';}`
+          + `else if(activeStep==='hoan_tat'){erp='hoan_tat';erpLabel='Hoàn tất';}`
+          + `else if(activeStep==='dang_xu_ly'){erp='dang_xu_ly';erpLabel='Đang xử lý';}`
+          + `else if(chkDaHuy){erp='da_huy';erpLabel='Đã hủy';}`
+          + `else if(chkDaXuat&&chkDaGiao){erp='hoan_tat';erpLabel='Hoàn tất';}`
+          + `else if(chkDaXuat){erp='da_xuat';erpLabel='Đã xuất';}`
+          + `try{var r=await fetch(FB);var data=await r.json();if(!data||!Array.isArray(data.orders))data={orders:[]};`
+          + `var ord=data.orders.find(function(o){return(o.code||'').toUpperCase()===cd;});`
+          + `var isNew=!ord;`
+          + `var noteParts=[];if(soList.length)noteParts.push(soList.join(', '));if(prodList.length)noteParts.push(prodList.join(', '));if(deliv)noteParts.push('Giao: '+deliv);var syncNote=noteParts.join(' + ');`
+          + `if(isNew){`
+          + `ord={id:'ord_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),code:cd,customer:customerStr,staff:user,deadline:deliv||'Chưa có cam kết',deliveryTime:deliv||'',notes:syncNote||'Thêm từ đồng bộ NewCRM',link:'https://newcrm.thegioididong.com/som/order-detail?detailID='+encodeURIComponent(cd)+'&companyID=2',createdAt:createdIso,status:'success',erpStatus:erp,erpCodes:soList,erpCode:soList.join(', '),alertAck:true,cancelledAt:(erp==='da_huy'||erp==='nhap_tra')?new Date().toISOString():null,noteHistory:[{timestamp:new Date().toLocaleString('vi-VN'),action:'Thêm từ NewCRM',note:'Trạng thái ERP: '+erpLabel+(syncNote?' | '+syncNote:'')}]};`
+          + `data.orders.unshift(ord);`
+          + `}else{`
+          + `var oldErp=ord.erpStatus||'tao_moi';ord.status='success';ord.erpStatus=erp;ord.alertAck=true;ord.cancelledAt=(erp==='da_huy'||erp==='nhap_tra')?new Date().toISOString():null;`
+          + `if(soList.length){var merged=Array.from(new Set((ord.erpCodes||[]).concat(soList)));ord.erpCodes=merged;ord.erpCode=merged.join(', ');}`
+          + `if(deliv){ord.deliveryTime=deliv;ord.deadline=deliv;}`
+          + `if(syncNote){if(!ord.notes||ord.notes==='Không có ghi chú'){ord.notes=syncNote;}else if(ord.notes.indexOf(syncNote)===-1){ord.notes=ord.notes+' | '+syncNote;}}`
+          + `ord.noteHistory=Array.isArray(ord.noteHistory)?ord.noteHistory:[];`
+          + `ord.noteHistory.unshift({timestamp:new Date().toLocaleString('vi-VN'),action:'Đồng bộ từ NewCRM',note:'Trạng thái ERP: '+oldErp+' ➜ '+erpLabel+' (NewCRM: '+(activeStepLabel||'N/A')+(checkedTexts.length?' | '+checkedTexts.join(', '):'')+')'+(syncNote?' | '+syncNote:'')});`
+          + `}`
+          + `var put=await fetch(FB,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({updatedAt:new Date().toISOString(),updatedBy:user,orders:data.orders})});`
+          + `if(!put.ok)throw new Error('HTTP '+put.status);`
+          + `toast((isNew?'Đã thêm mới ':'Đã cập nhật ')+cd+' → '+erpLabel+(deliv?' | Giao: '+deliv:''),true);`
+          + `}catch(e){toast('Lỗi kết nối Firebase: '+e.message,false);}`
+          + `})();`;
+        return 'javascript:' + scriptBody;
+      }
+
+      if (btnOpenSomBookmarkletModal) {
+        btnOpenSomBookmarkletModal.addEventListener('click', () => {
+          const href = buildSomBookmarkletHref();
+          if (somBookmarkletUserLabel) somBookmarkletUserLabel.textContent = state.currentUser || '167806';
+          if (somBookmarkletDragLink) somBookmarkletDragLink.setAttribute('href', href);
+          if (somBookmarkletCode) somBookmarkletCode.value = href;
+          somBookmarkletModal.classList.remove('hidden');
+          if (window.lucide) lucide.createIcons();
+        });
+      }
+      if (btnCloseSomModal) btnCloseSomModal.addEventListener('click', () => somBookmarkletModal.classList.add('hidden'));
+      if (btnDoneSomModal) btnDoneSomModal.addEventListener('click', () => somBookmarkletModal.classList.add('hidden'));
+      if (somBookmarkletDragLink) {
+        somBookmarkletDragLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          showToast('Hãy kéo thả nút "Đồng bộ NewCRM" lên thanh dấu trang Chrome (Ctrl+Shift+B)!', 'info');
+        });
+      }
+      if (btnCopySomBookmarklet) {
+        btnCopySomBookmarklet.addEventListener('click', () => {
+          copyText(somBookmarkletCode.value, 'mã Bookmarklet Đồng bộ NewCRM');
         });
       }
 
