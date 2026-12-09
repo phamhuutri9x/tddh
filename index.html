@@ -11,6 +11,8 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -124,6 +126,14 @@
             <button id="btnPickDiskFolderAuth" type="button" class="hidden">Chọn thư mục ổ C</button>
             <button id="btnImportDiskJsonAuth" type="button" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px]">Nạp .json</button>
           </div>
+        </div>
+      </div>
+
+      <!-- Kết nối Firebase Realtime Database -->
+      <div class="mt-3 pt-3 border-t border-slate-100 rounded-xl text-xs space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-slate-600">Firebase Realtime: <strong id="authFirebaseStatus" class="text-slate-500">Chưa nối</strong></span>
+          <button id="btnOpenFirebaseAuth" type="button" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[11px] transition-colors">Cấu hình Realtime</button>
         </div>
       </div>
 
@@ -992,6 +1002,14 @@
               <span>Lưu .json</span>
             </button>
             <button
+              id="btnFirebaseConfig"
+              type="button"
+              class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100 transition-colors"
+            >
+              <i data-lucide="flame" class="w-4 h-4 text-amber-600"></i>
+              <span id="firebaseSyncLabel">Firebase: Chưa nối</span>
+            </button>
+            <button
               id="btnDriveSync"
               type="button"
               class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
@@ -1221,6 +1239,51 @@
     </div>
   </div>
 
+  <!-- Modal Cấu hình Firebase Realtime Database -->
+  <div id="firebaseConfigModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl fade-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="flame" class="w-5 h-5 text-amber-600"></i>
+          <h3 class="text-base font-bold text-slate-900">Firebase Realtime Database</h3>
+          <span id="firebaseModalStatusBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">Chưa kết nối</span>
+        </div>
+        <button id="btnCloseFirebaseModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 mb-3">
+        Dán <strong>Database URL</strong> (VD: <code>https://your-app-default-rtdb.asia-southeast1.firebasedatabase.app</code>) hoặc toàn bộ đoạn <code>firebaseConfig = { ... }</code> từ Firebase Console để đồng bộ đơn hàng &amp; tài khoản theo thời gian thực (Realtime).
+      </p>
+      <form id="firebaseConfigForm" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Database URL hoặc firebaseConfig (JSON / JS)</label>
+          <textarea id="firebaseConfigInput" rows="4" required placeholder="https://ten-du-an-default-rtdb.asia-southeast1.firebasedatabase.app&#10;hoặc dán nguyên khối { apiKey: &quot;...&quot;, databaseURL: &quot;...&quot; }" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Thư mục gốc (Namespace)</label>
+            <input id="firebaseNamespaceInput" type="text" value="callcenter" placeholder="callcenter" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Phạm vi đồng bộ đơn hàng</label>
+            <select id="firebaseSyncScopeSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-amber-400">
+              <option value="user">Theo từng tài khoản đăng nhập</option>
+              <option value="shared">Dùng chung toàn đội (Realtime Team)</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button id="btnDisconnectFirebase" type="button" class="hidden px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100">Ngắt kết nối</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="btnCancelFirebaseModal" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Đóng</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-400 text-slate-900 hover:bg-amber-500">Kết nối &amp; Đồng bộ Realtime</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Windows-style In-Page Alert Popup Stack -->
   <div id="alertPopupStack" class="fixed top-16 right-4 z-50 space-y-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
@@ -1237,6 +1300,8 @@
       const SESSION_KEY = 'don_hang_session_v1';
       const MAIL_WEBHOOK_KEY = 'don_hang_mail_webhook_v1';
       const DEFAULT_DRIVE_WEBHOOK_URL = '';
+      const FIREBASE_CONFIG_KEY = 'don_hang_firebase_cfg_v1';
+      const DEFAULT_FIREBASE_CONFIG_JSON = '';
       const SENDER_EMAIL = 'phamhuutri9x@gmail.com';
       let inMemoryUsers = [];
       const BASE_LINK_PREFIX = 'https://newcrm.thegioididong.com/som/order-detail?detailID=';
@@ -1812,6 +1877,30 @@
       const btnGoTrackingFromUser = document.getElementById('btnGoTrackingFromUser');
       const btnDriveSync = document.getElementById('btnDriveSync');
       const driveSyncLabel = document.getElementById('driveSyncLabel');
+      const btnFirebaseConfig = document.getElementById('btnFirebaseConfig');
+      const firebaseSyncLabel = document.getElementById('firebaseSyncLabel');
+      const authFirebaseStatus = document.getElementById('authFirebaseStatus');
+      const btnOpenFirebaseAuth = document.getElementById('btnOpenFirebaseAuth');
+      const firebaseConfigModal = document.getElementById('firebaseConfigModal');
+      const btnCloseFirebaseModal = document.getElementById('btnCloseFirebaseModal');
+      const btnCancelFirebaseModal = document.getElementById('btnCancelFirebaseModal');
+      const firebaseConfigForm = document.getElementById('firebaseConfigForm');
+      const firebaseConfigInput = document.getElementById('firebaseConfigInput');
+      const firebaseNamespaceInput = document.getElementById('firebaseNamespaceInput');
+      const firebaseSyncScopeSelect = document.getElementById('firebaseSyncScopeSelect');
+      const firebaseModalStatusBadge = document.getElementById('firebaseModalStatusBadge');
+      const btnDisconnectFirebase = document.getElementById('btnDisconnectFirebase');
+      let firebaseDb = null;
+      let firebaseConnected = false;
+      let firebaseOrdersRef = null;
+      let firebaseOrdersListener = null;
+      let firebaseUsersRef = null;
+      let firebaseUsersListener = null;
+      let firebaseConnectedRef = null;
+      let firebaseConnectedListener = null;
+      let firebaseApplyingRemote = false;
+      let firebaseInitialOrdersLoaded = false;
+      let lastFirebaseOrdersJson = '';
       const btnPickDiskFolder = document.getElementById('btnPickDiskFolder');
       const diskFolderLabel = document.getElementById('diskFolderLabel');
       const btnPickDiskFolderAuth = document.getElementById('btnPickDiskFolderAuth');
@@ -1896,6 +1985,9 @@
         }
         if (diskDirHandle) {
           await writeDiskJson('users_db.json', inMemoryUsers);
+        }
+        if (firebaseDb && !firebaseApplyingRemote) {
+          pushUsersToFirebase(inMemoryUsers);
         }
         return await callDriveApi('saveUsers', { users: inMemoryUsers });
       }
@@ -2275,6 +2367,276 @@
         }
       }
 
+      function getFirebaseConfigObj() {
+        try {
+          const raw = localStorage.getItem(FIREBASE_CONFIG_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.databaseURL) return parsed;
+          }
+        } catch (e) {}
+        if (DEFAULT_FIREBASE_CONFIG_JSON) {
+          try {
+            const parsed = JSON.parse(DEFAULT_FIREBASE_CONFIG_JSON);
+            if (parsed && parsed.databaseURL) return parsed;
+          } catch (e) {}
+        }
+        return null;
+      }
+
+      function parseFirebaseInput(rawText) {
+        const text = String(rawText || '').trim();
+        if (!text) return null;
+        if (/^https?:\/\/[^\s]+$/i.test(text)) {
+          return { databaseURL: text.replace(/\/+$/, '') };
+        }
+        // Try parsing JSON or JS object literal (e.g., firebaseConfig = { ... })
+        const braceMatch = text.match(/\{[\s\S]*\}/);
+        const candidate = braceMatch ? braceMatch[0] : text;
+        try {
+          const obj = JSON.parse(candidate);
+          if (obj && obj.databaseURL) return obj;
+        } catch (e) {}
+        try {
+          // Extract known Firebase config keys safely via regex
+          const keys = ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
+          const extracted = {};
+          keys.forEach((k) => {
+            const m = candidate.match(new RegExp(`["']?${k}["']?\s*:\s*["']([^"']+)["']`));
+            if (m && m[1]) extracted[k] = m[1].trim();
+          });
+          if (extracted.databaseURL) {
+            extracted.databaseURL = extracted.databaseURL.replace(/\/+$/, '');
+            return extracted;
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      function updateFirebaseSyncUI(labelText, tone) {
+        const cfg = getFirebaseConfigObj();
+        const text = labelText || (cfg ? (firebaseConnected ? 'Firebase: Realtime ●' : 'Firebase: Đang nối...') : 'Firebase: Chưa nối');
+        if (firebaseSyncLabel) firebaseSyncLabel.textContent = text;
+        if (authFirebaseStatus) {
+          authFirebaseStatus.textContent = cfg ? (firebaseConnected ? 'Realtime ●' : 'Đã cấu hình') : 'Chưa nối';
+          authFirebaseStatus.className = firebaseConnected ? 'text-emerald-700 font-bold' : (cfg ? 'text-amber-700 font-bold' : 'text-slate-500');
+        }
+        if (firebaseModalStatusBadge) {
+          if (!cfg) {
+            firebaseModalStatusBadge.textContent = 'Chưa kết nối';
+            firebaseModalStatusBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600';
+          } else if (tone === 'error') {
+            firebaseModalStatusBadge.textContent = labelText || 'Lỗi kết nối';
+            firebaseModalStatusBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700';
+          } else if (firebaseConnected) {
+            firebaseModalStatusBadge.textContent = 'Đang chạy Realtime ●';
+            firebaseModalStatusBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700';
+          } else {
+            firebaseModalStatusBadge.textContent = 'Đang kết nối...';
+            firebaseModalStatusBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
+          }
+        }
+        if (btnDisconnectFirebase) {
+          btnDisconnectFirebase.classList.toggle('hidden', !cfg);
+        }
+      }
+
+      function getFirebaseNamespace(cfg) {
+        const raw = (cfg && cfg.namespace) ? cfg.namespace : 'callcenter';
+        return raw.replace(/[^a-zA-Z0-9_-]/g, '_') || 'callcenter';
+      }
+
+      function getFirebaseOrdersScopeKey(cfg, username) {
+        if (cfg && cfg.syncScope === 'shared') return '_shared_team';
+        return (username || 'default').replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
+      }
+
+      function sanitizeForFirebase(data) {
+        return JSON.parse(JSON.stringify(data));
+      }
+
+      function pushUsersToFirebase(users) {
+        if (!firebaseDb) return;
+        const cfg = getFirebaseConfigObj();
+        if (!cfg) return;
+        const ns = getFirebaseNamespace(cfg);
+        try {
+          firebaseDb.ref(`${ns}/users`).set(sanitizeForFirebase(users || [])).catch(() => {});
+        } catch (e) {}
+      }
+
+      function pushOrdersToFirebase(orders) {
+        if (!firebaseDb || !state.currentUser) return;
+        const cfg = getFirebaseConfigObj();
+        if (!cfg) return;
+        const ns = getFirebaseNamespace(cfg);
+        const scopeKey = getFirebaseOrdersScopeKey(cfg, state.currentUser);
+        const cleanOrders = sanitizeForFirebase((orders || []).map((o) => {
+          const copy = { ...o };
+          delete copy._editingNote;
+          return copy;
+        }));
+        const serialized = JSON.stringify(cleanOrders);
+        if (serialized === lastFirebaseOrdersJson) return;
+        lastFirebaseOrdersJson = serialized;
+        updateFirebaseSyncUI('Firebase: Đang đồng bộ...');
+        firebaseDb.ref(`${ns}/orders/${scopeKey}`).set({
+          updatedAt: new Date().toISOString(),
+          updatedBy: state.currentUser,
+          orders: cleanOrders
+        }).then(() => {
+          updateFirebaseSyncUI('Firebase: Realtime ●');
+        }).catch((err) => {
+          console.error('Firebase write error:', err);
+          updateFirebaseSyncUI('Firebase: Lỗi ghi', 'error');
+        });
+      }
+
+      function detachFirebaseOrdersListener() {
+        if (firebaseOrdersRef && firebaseOrdersListener) {
+          try { firebaseOrdersRef.off('value', firebaseOrdersListener); } catch (e) {}
+        }
+        firebaseOrdersRef = null;
+        firebaseOrdersListener = null;
+        firebaseInitialOrdersLoaded = false;
+        lastFirebaseOrdersJson = '';
+      }
+
+      function attachFirebaseOrdersListener(username) {
+        detachFirebaseOrdersListener();
+        if (!firebaseDb || !username) return;
+        const cfg = getFirebaseConfigObj();
+        if (!cfg) return;
+        const ns = getFirebaseNamespace(cfg);
+        const scopeKey = getFirebaseOrdersScopeKey(cfg, username);
+        firebaseOrdersRef = firebaseDb.ref(`${ns}/orders/${scopeKey}`);
+        firebaseOrdersListener = (snapshot) => {
+          const val = snapshot.val();
+          if (!val || !Array.isArray(val.orders)) {
+            if (!firebaseInitialOrdersLoaded) {
+              firebaseInitialOrdersLoaded = true;
+              if (state.orders && state.orders.length > 0) {
+                pushOrdersToFirebase(state.orders);
+              }
+            }
+            return;
+          }
+          const remoteJson = JSON.stringify(val.orders);
+          const localJson = JSON.stringify(sanitizeForFirebase((state.orders || []).map((o) => {
+            const c = { ...o };
+            delete c._editingNote;
+            return c;
+          })));
+          if (remoteJson === localJson) {
+            lastFirebaseOrdersJson = remoteJson;
+            firebaseInitialOrdersLoaded = true;
+            return;
+          }
+          firebaseApplyingRemote = true;
+          lastFirebaseOrdersJson = remoteJson;
+          state.orders = val.orders;
+          try { localStorage.setItem(getUserStorageKey(), JSON.stringify(state.orders)); } catch (e) {}
+          updateBadge();
+          checkOrderAlerts(true);
+          renderOrders();
+          firebaseApplyingRemote = false;
+          if (firebaseInitialOrdersLoaded) {
+            showToast('Đã đồng bộ dữ liệu Realtime từ Firebase!', 'info');
+          }
+          firebaseInitialOrdersLoaded = true;
+        };
+        firebaseOrdersRef.on('value', firebaseOrdersListener, (err) => {
+          console.error('Firebase orders listener error:', err);
+          updateFirebaseSyncUI('Firebase: Lỗi đọc', 'error');
+        });
+      }
+
+      function detachAllFirebaseListeners() {
+        detachFirebaseOrdersListener();
+        if (firebaseUsersRef && firebaseUsersListener) {
+          try { firebaseUsersRef.off('value', firebaseUsersListener); } catch (e) {}
+        }
+        if (firebaseConnectedRef && firebaseConnectedListener) {
+          try { firebaseConnectedRef.off('value', firebaseConnectedListener); } catch (e) {}
+        }
+        firebaseUsersRef = null;
+        firebaseUsersListener = null;
+        firebaseConnectedRef = null;
+        firebaseConnectedListener = null;
+        firebaseConnected = false;
+        firebaseDb = null;
+      }
+
+      async function initFirebaseConnection(silent) {
+        detachAllFirebaseListeners();
+        const cfg = getFirebaseConfigObj();
+        if (!cfg || !cfg.databaseURL) {
+          updateFirebaseSyncUI();
+          return false;
+        }
+        if (typeof firebase === 'undefined' || !firebase.database) {
+          updateFirebaseSyncUI('Firebase: Thiếu SDK', 'error');
+          if (!silent) showToast('Không tải được Firebase SDK. Hãy kiểm tra kết nối mạng.', 'error');
+          return false;
+        }
+        try {
+          if (firebase.apps && firebase.apps.length > 0) {
+            await Promise.all(firebase.apps.map(a => a.delete().catch(() => {})));
+          }
+          const appConfig = {
+            databaseURL: cfg.databaseURL
+          };
+          if (cfg.apiKey) appConfig.apiKey = cfg.apiKey;
+          if (cfg.authDomain) appConfig.authDomain = cfg.authDomain;
+          if (cfg.projectId) appConfig.projectId = cfg.projectId;
+          if (cfg.storageBucket) appConfig.storageBucket = cfg.storageBucket;
+          if (cfg.messagingSenderId) appConfig.messagingSenderId = cfg.messagingSenderId;
+          if (cfg.appId) appConfig.appId = cfg.appId;
+
+          const app = firebase.initializeApp(appConfig);
+          firebaseDb = app.database();
+
+          firebaseConnectedRef = firebaseDb.ref('.info/connected');
+          firebaseConnectedListener = (snap) => {
+            firebaseConnected = !!snap.val();
+            updateFirebaseSyncUI();
+          };
+          firebaseConnectedRef.on('value', firebaseConnectedListener);
+
+          const ns = getFirebaseNamespace(cfg);
+          firebaseUsersRef = firebaseDb.ref(`${ns}/users`);
+          firebaseUsersListener = (snap) => {
+            const remoteUsers = snap.val();
+            if (Array.isArray(remoteUsers) && remoteUsers.length > 0) {
+              firebaseApplyingRemote = true;
+              const local = loadUsers();
+              const map = new Map();
+              remoteUsers.forEach(u => { if (u && u.username) map.set(u.username.toLowerCase(), u); });
+              local.forEach(u => { if (u && u.username && !map.has(u.username.toLowerCase())) map.set(u.username.toLowerCase(), u); });
+              const merged = Array.from(map.values());
+              inMemoryUsers = merged;
+              try { localStorage.setItem(USERS_KEY, JSON.stringify(merged)); } catch (e) {}
+              firebaseApplyingRemote = false;
+            } else {
+              const local = loadUsers();
+              if (local.length > 0) pushUsersToFirebase(local);
+            }
+          };
+          firebaseUsersRef.on('value', firebaseUsersListener);
+
+          if (state.currentUser) {
+            attachFirebaseOrdersListener(state.currentUser);
+          }
+          updateFirebaseSyncUI();
+          return true;
+        } catch (err) {
+          console.error('Firebase init error:', err);
+          updateFirebaseSyncUI('Firebase: Lỗi cấu hình', 'error');
+          if (!silent) showToast('Cấu hình Firebase không hợp lệ: ' + (err.message || err), 'error');
+          return false;
+        }
+      }
+
       function saveState() {
         try {
           localStorage.setItem(getUserStorageKey(), JSON.stringify(state.orders));
@@ -2287,6 +2649,9 @@
         if (state.currentUser && diskDirHandle) {
           const safeUser = state.currentUser.replace(/[^a-zA-Z0-9_-]/g, '_');
           writeDiskJson(`orders_${safeUser}.json`, state.orders);
+        }
+        if (state.currentUser && firebaseDb && !firebaseApplyingRemote) {
+          pushOrdersToFirebase(state.orders);
         }
         if (state.currentUser && getMailWebhookUrl()) {
           updateDriveSyncUI('Đang lưu Drive...');
@@ -2317,6 +2682,8 @@
         updateBadge();
         updateNotifyButtonUI();
         updateDriveSyncUI();
+        updateFirebaseSyncUI();
+        attachFirebaseOrdersListener(username);
         checkOrderAlerts(true);
         renderOrders();
         if (window.lucide) lucide.createIcons();
@@ -2352,6 +2719,7 @@
       }
 
       function logoutUser() {
+        detachFirebaseOrdersListener();
         state.currentUser = null;
         try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
         mainAppShell.classList.add('hidden');
@@ -5914,15 +6282,26 @@ function capQuyenDriveVaMail() {
 
       btnCopySitesHtml.addEventListener('click', () => {
         const url = mailWebhookInput.value.trim() || getMailWebhookUrl();
-        if (!url) {
-          showToast('Hãy dán URL Web App Apps Script trước rồi bấm nút này!', 'error');
+        const fbCfg = getFirebaseConfigObj();
+        if (!url && !fbCfg) {
+          showToast('Hãy cấu hình URL Apps Script hoặc Firebase Realtime trước rồi bấm nút này!', 'error');
           return;
         }
-        const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML.replace(
-          /const DEFAULT_DRIVE_WEBHOOK_URL = ['"][^'"]*['"];/,
-          `const DEFAULT_DRIVE_WEBHOOK_URL = '${url.replace(/'/g, "\\'")}';`
-        );
-        copyText(fullHtml, 'mã HTML cho Google Sites');
+        let exported = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        if (url) {
+          exported = exported.replace(
+            /const DEFAULT_DRIVE_WEBHOOK_URL = ['"][^'"]*['"];/,
+            `const DEFAULT_DRIVE_WEBHOOK_URL = '${url.replace(/'/g, "\\'")}';`
+          );
+        }
+        if (fbCfg) {
+          const fbJson = JSON.stringify(fbCfg).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          exported = exported.replace(
+            /const DEFAULT_FIREBASE_CONFIG_JSON = ['"][^'"]*['"];/,
+            `const DEFAULT_FIREBASE_CONFIG_JSON = '${fbJson}';`
+          );
+        }
+        copyText(exported, 'mã HTML cho Google Sites');
       });
 
       forgotSecurityForm.addEventListener('submit', async (e) => {
@@ -6023,8 +6402,73 @@ function capQuyenDriveVaMail() {
         }
       });
 
+      function openFirebaseConfigModal() {
+        const cfg = getFirebaseConfigObj();
+        if (cfg) {
+          firebaseConfigInput.value = cfg.apiKey ? JSON.stringify({
+            apiKey: cfg.apiKey,
+            authDomain: cfg.authDomain || undefined,
+            databaseURL: cfg.databaseURL,
+            projectId: cfg.projectId || undefined,
+            storageBucket: cfg.storageBucket || undefined,
+            messagingSenderId: cfg.messagingSenderId || undefined,
+            appId: cfg.appId || undefined
+          }, null, 2) : cfg.databaseURL;
+          firebaseNamespaceInput.value = cfg.namespace || 'callcenter';
+          firebaseSyncScopeSelect.value = cfg.syncScope || 'user';
+        } else {
+          firebaseConfigInput.value = '';
+          firebaseNamespaceInput.value = 'callcenter';
+          firebaseSyncScopeSelect.value = 'user';
+        }
+        updateFirebaseSyncUI();
+        firebaseConfigModal.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      if (btnFirebaseConfig) btnFirebaseConfig.addEventListener('click', openFirebaseConfigModal);
+      if (btnOpenFirebaseAuth) btnOpenFirebaseAuth.addEventListener('click', openFirebaseConfigModal);
+      if (btnCloseFirebaseModal) btnCloseFirebaseModal.addEventListener('click', () => firebaseConfigModal.classList.add('hidden'));
+      if (btnCancelFirebaseModal) btnCancelFirebaseModal.addEventListener('click', () => firebaseConfigModal.classList.add('hidden'));
+
+      if (btnDisconnectFirebase) {
+        btnDisconnectFirebase.addEventListener('click', () => {
+          try { localStorage.removeItem(FIREBASE_CONFIG_KEY); } catch (e) {}
+          detachAllFirebaseListeners();
+          firebaseConfigInput.value = '';
+          updateFirebaseSyncUI();
+          firebaseConfigModal.classList.add('hidden');
+          showToast('Đã ngắt kết nối Firebase Realtime Database.', 'info');
+        });
+      }
+
+      if (firebaseConfigForm) {
+        firebaseConfigForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const parsed = parseFirebaseInput(firebaseConfigInput.value);
+          if (!parsed || !parsed.databaseURL || !/^https?:\/\//i.test(parsed.databaseURL)) {
+            showToast('Database URL không hợp lệ! Hãy nhập URL dạng https://...-rtdb.firebaseio.com hoặc firebaseConfig.', 'error');
+            return;
+          }
+          const cfg = {
+            ...parsed,
+            namespace: (firebaseNamespaceInput.value.trim() || 'callcenter').replace(/[^a-zA-Z0-9_-]/g, '_'),
+            syncScope: firebaseSyncScopeSelect.value === 'shared' ? 'shared' : 'user'
+          };
+          try {
+            localStorage.setItem(FIREBASE_CONFIG_KEY, JSON.stringify(cfg));
+          } catch (err) {}
+          const ok = await initFirebaseConnection(false);
+          if (ok) {
+            firebaseConfigModal.classList.add('hidden');
+            showToast('Đã kết nối Firebase Realtime Database!', 'success');
+          }
+        });
+      }
+
       // Init
       (async () => {
+        await initFirebaseConnection(true);
         await syncUsersFromDrive();
         try {
           const activeSession = localStorage.getItem(SESSION_KEY);
