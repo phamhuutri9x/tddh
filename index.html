@@ -6807,8 +6807,8 @@ function capQuyenDriveVaMail() {
           + `Array.from(document.querySelectorAll('span.text-lg')).some(function(el){var m=(el.textContent||'').match(/\\b\\d{3}CD[A-Z0-9]{8,}\\b/i);if(m){cd=m[0].toUpperCase();return true;}return false;});`
           + `if(!cd){var qsCd=new URLSearchParams(location.search).get('detailID')||'';var mCd=txt.match(/\\b\\d{3}CD[A-Z0-9]{8,}\\b/i);cd=(qsCd||(mCd?mCd[0]:'')).toUpperCase();}`
           + `if(!cd){toast('Không tìm thấy mã đơn CD trên trang này!',false);return;}`
-          + `var custName='';`
-          + `Array.from(document.querySelectorAll('div.flex.items-center.gap-2>span.text-lg')).some(function(el){var t=(el.textContent||'').trim();if(t&&!/^\\d{8,11}$/.test(t)&&!/\\d{3}CD/i.test(t)&&!/ngày tạo/i.test(t)){custName=t;return true;}return false;});`
+          + `var custCandidates=Array.from(document.querySelectorAll('div.flex.items-center.gap-2>span.text-lg')).map(function(el){return (el.textContent||'').trim();}).filter(function(t){return t&&!/^\\d{8,11}$/.test(t)&&!/\\d{3}CD/i.test(t)&&!/ngày tạo/i.test(t);});`
+          + `var custName=custCandidates.find(function(t){return /^(Anh|Chị|Cô|Chú|Bác|Em|Ông|Bà)\\b/i.test(t);})||custCandidates[0]||'';`
           + `var phone='';`
           + `Array.from(document.querySelectorAll('span.text-lg.flex.items-center.gap-2')).some(function(el){var m=(el.textContent||'').match(/\\b0\\d{8,10}\\b/);if(m){phone=m[0];return true;}return false;});`
           + `if(!phone){var mp=txt.match(/\\b0\\d{8,10}\\b/);if(mp)phone=mp[0];}`
@@ -6859,6 +6859,7 @@ function capQuyenDriveVaMail() {
           + `data.orders.unshift(ord);`
           + `}else{`
           + `var oldErp=ord.erpStatus||'tao_moi';ord.status='success';ord.erpStatus=erp;ord.alertAck=true;ord.cancelledAt=(erp==='da_huy'||erp==='nhap_tra')?new Date().toISOString():null;`
+          + `if((!ord.customer||ord.customer==='Chưa rõ thông tin khách')&&customerStr!=='Chưa rõ thông tin khách'){ord.customer=customerStr;}`
           + `if(soList.length){var merged=Array.from(new Set((ord.erpCodes||[]).concat(soList)));ord.erpCodes=merged;ord.erpCode=merged.join(', ');}`
           + `if(deliv){ord.deliveryTime=deliv;ord.deadline=deliv;}`
           + `if(syncNote){if(!ord.notes||ord.notes==='Không có ghi chú'){ord.notes=syncNote;}else if(ord.notes.indexOf(syncNote)===-1){ord.notes=ord.notes+' | '+syncNote;}}`
