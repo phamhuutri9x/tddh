@@ -4833,16 +4833,16 @@ Cam kết: ${order.deadline}`,
           if (state.orderSection === 'erp') {
             if (ordersTableHead) {
               ordersTableHead.innerHTML = `
-                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
-                  <th class="py-3 px-4">Mã đơn hàng CD</th>
-                  <th class="py-3 px-4">Mã đơn ERP (SO)</th>
-                  <th class="py-3 px-4">Tên khách + SĐT</th>
-                  <th class="py-3 px-4">Thời gian tạo</th>
-                  <th class="py-3 px-4">Thời gian giao hàng</th>
-                  <th class="py-3 px-4">Ghi chú xử lý</th>
-                  <th class="py-3 px-4">Trạng thái ERP</th>
-                  <th class="py-3 px-4">Link đơn hàng</th>
-                  <th class="py-3 px-4 text-right">Thao tác</th>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                  <th class="py-2.5 px-2.5">Mã đơn hàng CD</th>
+                  <th class="py-2.5 px-2.5">Mã đơn ERP (SO)</th>
+                  <th class="py-2.5 px-2.5">Tên khách + SĐT</th>
+                  <th class="py-2.5 px-2 w-24 leading-tight">Thời gian tạo</th>
+                  <th class="py-2.5 px-2 w-28 leading-tight">Thời gian giao</th>
+                  <th class="py-2.5 px-2.5">Ghi chú xử lý</th>
+                  <th class="py-2.5 px-2.5">Trạng thái ERP</th>
+                  <th class="py-2.5 px-2.5">Link đơn hàng</th>
+                  <th class="py-2.5 px-2.5 text-right">Thao tác</th>
                 </tr>
               `;
             }
@@ -4852,22 +4852,37 @@ Cam kết: ${order.deadline}`,
               const em = getErpStatusMeta(order.erpStatus || 'tao_moi');
               return `
                 <tr data-order-card-id="${escapeHtml(order.id)}" class="hover:bg-slate-50/70 align-top">
-                  <td class="py-3 px-4 font-mono font-bold text-amber-800 whitespace-nowrap">${order.code && order.code.includes('CD') ? `<span data-dblclick-link="${escapeHtml(link)}" class="cursor-pointer hover:underline decoration-amber-600 select-all" title="Nhấn đúp (double click) để mở link NewCRM">${escapeHtml(order.code)}</span>` : '<span class="text-slate-400 font-normal">-</span>'}</td>
-                  <td class="py-3 px-4">
+                  <td class="py-2.5 px-2.5 whitespace-nowrap">
+                    <div class="flex flex-col items-start gap-1.5">
+                      <div class="font-mono font-bold text-amber-800 text-xs">${order.code && order.code.includes('CD') ? `<span data-dblclick-link="${escapeHtml(link)}" class="cursor-pointer hover:underline decoration-amber-600 select-all" title="Nhấn đúp (double click) để mở link NewCRM">${escapeHtml(order.code)}</span>` : '<span class="text-slate-400 font-normal">-</span>'}</div>
+                      <div class="flex items-center gap-1">
+                        <button type="button" data-action="note-history" data-id="${escapeHtml(order.id)}" class="p-1 rounded-lg text-slate-500 hover:text-amber-800 hover:bg-amber-50" title="Xem lịch sử (${ensureNoteHistory(order).length})">
+                          <i data-lucide="history" class="w-4 h-4"></i>
+                        </button>
+                        <button type="button" data-action="edit" data-id="${escapeHtml(order.id)}" class="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100" title="Sửa">
+                          <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button type="button" data-action="delete" data-id="${escapeHtml(order.id)}" class="p-1 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50" title="Xóa">
+                          <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-2.5 px-2.5">
                     <div class="flex flex-wrap items-center gap-1">
-                      ${soList.length ? soList.map(so => `<span class="inline-flex px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[11px] font-bold text-emerald-800">${escapeHtml(so)}</span>`).join('') : '<span class="text-xs text-slate-400">Chưa có</span>'}
+                      ${soList.length ? soList.map(so => `<span class="inline-flex px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-800">${escapeHtml(so)}</span>`).join('') : '<span class="text-[11px] text-slate-400">Chưa có</span>'}
                       <button type="button" data-action="edit-erp-code" data-id="${escapeHtml(order.id)}" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold border border-emerald-200">${soList.length ? 'Sửa SO' : '+ SO'}</button>
                     </div>
                   </td>
-                  <td class="py-3 px-4 font-medium text-slate-900">${escapeHtml(order.customer)}</td>
-                  <td class="py-3 px-4 text-slate-700 whitespace-nowrap text-xs">${escapeHtml(order.createdDisplay || (order.createdAt ? new Date(order.createdAt).toLocaleString('vi-VN') : 'Chưa rõ'))}</td>
-                  <td class="py-3 px-4 whitespace-nowrap text-xs">
-                    <div class="flex items-center gap-1.5">
-                      <span class="font-medium text-slate-800">${escapeHtml(order.deliveryTime || order.deadline)}</span>
+                  <td class="py-2.5 px-2.5 font-medium text-slate-900 text-xs max-w-[160px] break-words">${escapeHtml(order.customer)}</td>
+                  <td class="py-2.5 px-2 text-slate-700 text-[11px] leading-tight w-24 break-words">${escapeHtml(order.createdDisplay || (order.createdAt ? new Date(order.createdAt).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Chưa rõ'))}</td>
+                  <td class="py-2.5 px-2 text-[11px] leading-tight w-28">
+                    <div class="flex flex-col items-start gap-1">
+                      <span class="font-medium text-slate-800 break-words">${escapeHtml(order.deliveryTime || order.deadline)}</span>
                       <button type="button" data-action="edit-delivery" data-id="${escapeHtml(order.id)}" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 text-[10px] font-semibold">Sửa</button>
                     </div>
                   </td>
-                  <td class="py-3 px-4 text-slate-600 max-w-xs text-xs space-y-1.5">
+                  <td class="py-2.5 px-2.5 text-slate-600 max-w-[200px] text-xs space-y-1.5">
                     ${order._editingNote ? `
                       <div class="space-y-1">
                         <textarea data-inline-note-input="${escapeHtml(order.id)}" rows="2" class="w-48 rounded-lg border border-amber-400 bg-white px-2 py-1 text-xs">${escapeHtml(order.notes === 'Không có ghi chú' ? '' : order.notes)}</textarea>
@@ -4889,7 +4904,7 @@ Cam kết: ${order.deadline}`,
                       </div>
                     ` : ''}
                   </td>
-                  <td class="py-3 px-4 whitespace-nowrap">
+                  <td class="py-2.5 px-2.5 whitespace-nowrap">
                     <button
                       type="button"
                       data-action="open-erp-status-popup"
@@ -4910,17 +4925,8 @@ Cam kết: ${order.deadline}`,
                       <button type="button" data-action="copy-link" data-link="${escapeHtml(link)}" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-semibold text-slate-700">Chép</button>
                     </div>
                   </td>
-                  <td class="py-3 px-4 text-right whitespace-nowrap">
-                    <button type="button" data-action="restore-tracking" data-id="${escapeHtml(order.id)}" class="px-1.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10px] font-semibold">Theo dõi lại</button>
-                    <button type="button" data-action="note-history" data-id="${escapeHtml(order.id)}" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-800 hover:bg-amber-50" title="Xem lịch sử (${ensureNoteHistory(order).length})">
-                      <i data-lucide="history" class="w-4 h-4"></i>
-                    </button>
-                    <button type="button" data-action="edit" data-id="${escapeHtml(order.id)}" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100" title="Sửa">
-                      <i data-lucide="pencil" class="w-4 h-4"></i>
-                    </button>
-                    <button type="button" data-action="delete" data-id="${escapeHtml(order.id)}" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50" title="Xóa">
-                      <i data-lucide="trash-2" class="w-4 h-4"></i>
-                    </button>
+                  <td class="py-2.5 px-2.5 text-right whitespace-nowrap">
+                    <button type="button" data-action="restore-tracking" data-id="${escapeHtml(order.id)}" class="px-2 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-[11px] font-semibold">Theo dõi lại</button>
                   </td>
                 </tr>
               `;
@@ -6809,7 +6815,8 @@ function capQuyenDriveVaMail() {
           + `if(!cd){toast('Không tìm thấy mã đơn CD trên trang này!',false);return;}`
           + `var allLgSpans=Array.from(document.querySelectorAll('span.text-lg'));`
           + `var seenOrderer=false,custName='';`
-          + `for(var ci=0;ci<allLgSpans.length;ci++){var ct=(allLgSpans[ci].textContent||'').trim();if(/thông\\s*tin\\s*người\\s*đặt\\s*hàng/i.test(ct)){seenOrderer=true;continue;}if(seenOrderer&&ct&&!/^\\d{8,11}$/.test(ct)&&!/\\d{3}CD/i.test(ct)&&!/ngày tạo/i.test(ct)&&!/:$/.test(ct)){custName=ct;break;}}`
+          + `for(var ci=0;ci<allLgSpans.length;ci++){var ct=(allLgSpans[ci].textContent||'').trim();if(/thông\\s*tin\\s*người\\s*đặt\\s*hàng/i.test(ct)){var afterLbl=ct.replace(/.*thông\\s*tin\\s*người\\s*đặt\\s*hàng\\s*:?\\s*/i,'').trim();if(afterLbl&&!/^\\d{8,11}$/.test(afterLbl)&&!/:$/.test(afterLbl)){custName=afterLbl;break;}seenOrderer=true;continue;}if(seenOrderer&&ct&&!/^\\d{8,11}$/.test(ct)&&!/\\d{3}CD/i.test(ct)&&!/ngày tạo/i.test(ct)&&!/:$/.test(ct)){custName=ct.replace(/^thông\\s*tin\\s*người\\s*đặt\\s*hàng\\s*:?\\s*/i,'').trim();break;}}`
+          + `if(!custName){var mOrdLine=txt.match(/Th[oô]ng\\s*tin\\s*ng[uư][oờ]i\\s*đ[aặ]t\\s*h[aà]ng\\s*:\\s*([^\\n\\r]+)/i);if(mOrdLine&&mOrdLine[1]){var cand=mOrdLine[1].replace(/\\s*-?\\s*0\\d{8,10}.*$/,'').trim();if(cand&&!/^\\d+$/.test(cand))custName=cand;}}`
           + `if(!custName){var custCandidates=Array.from(document.querySelectorAll('div.flex.items-center.gap-2>span.text-lg')).map(function(el){return (el.textContent||'').trim();}).filter(function(t){return t&&!/^\\d{8,11}$/.test(t)&&!/\\d{3}CD/i.test(t)&&!/ngày tạo/i.test(t)&&!/thông\\s*tin/i.test(t)&&!/:$/.test(t);});custName=custCandidates.find(function(t){return /^(Anh|Chị|Cô|Chú|Bác|Em|Ông|Bà)\\b/i.test(t);})||custCandidates[0]||'';}`
           + `var phone='';`
           + `Array.from(document.querySelectorAll('span.text-lg.flex.items-center.gap-2')).some(function(el){var m=(el.textContent||'').match(/\\b0\\d{8,10}\\b/);if(m){phone=m[0];return true;}return false;});`
