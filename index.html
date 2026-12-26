@@ -453,6 +453,7 @@
       <!-- Nhóm trạng thái cho Đơn hàng đã đẩy ERP: Chưa hủy | Hoàn tất | Đã hủy -->
       <div id="erpStatusFilterBar" class="hidden flex flex-wrap items-center gap-2">
         <button type="button" data-erp-filter="chua_huy" class="erp-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-xs">Chờ Giao (<span id="erpCountChuaHuy">0</span>)</button>
+        <button type="button" data-erp-filter="xuat_off" class="erp-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#E7C8FA]/60 border border-[#C084FC] text-[#3B0764] hover:bg-[#E7C8FA]">Xuất OFF (<span id="erpCountXuatOff">0</span>)</button>
         <button type="button" data-erp-filter="hoan_tat" class="erp-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">Hoàn tất (<span id="erpCountHoanTat">0</span>)</button>
         <button type="button" data-erp-filter="da_huy_nhap_tra" class="erp-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">Đã hủy (<span id="erpCountDaHuyNhom">0</span>)</button>
         <div class="ml-auto flex flex-wrap items-center gap-2">
@@ -1125,6 +1126,7 @@
               <option value="tao_moi">Tạo mới</option>
               <option value="dang_xu_ly">Đang xử lý</option>
               <option value="da_xuat">Đã xuất</option>
+              <option value="xuat_off">Xuất OFF</option>
               <option value="nhap_tra">Nhập trả</option>
               <option value="da_huy">Đã hủy</option>
               <option value="tao_lai">Tạo lại</option>
@@ -2620,6 +2622,7 @@
         const cleanOrders = sanitizeForFirebase((orders || []).map((o) => {
           const copy = { ...o };
           delete copy._editingNote;
+          delete copy._editingXuatOffNote;
           return copy;
         }));
         const serialized = JSON.stringify(cleanOrders);
@@ -2671,6 +2674,7 @@
           const localJson = JSON.stringify(sanitizeForFirebase((state.orders || []).map((o) => {
             const c = { ...o };
             delete c._editingNote;
+            delete c._editingXuatOffNote;
             return c;
           })));
           if (remoteJson === localJson) {
@@ -2932,6 +2936,7 @@
           const clean = (orders || []).map((o) => {
             const c = { ...o };
             delete c._editingNote;
+            delete c._editingXuatOffNote;
             return c;
           });
           pushGithubJson(`orders_${safeUser}.json`, clean, `Cập nhật đơn hàng ${username}`);
@@ -3597,7 +3602,7 @@
       function pushUndoSnapshot(label) {
         if (!Array.isArray(state.undoStack)) state.undoStack = [];
         const snapshotOrders = JSON.parse(JSON.stringify(state.orders || [])).map((o) => {
-          if (o && typeof o === 'object') delete o._editingNote;
+          if (o && typeof o === 'object') { delete o._editingNote; delete o._editingXuatOffNote; }
           return o;
         });
         state.undoStack.push({
@@ -3858,6 +3863,7 @@
         { key: 'tao_moi', label: 'Tạo mới', badge: 'bg-white text-slate-700 border-slate-300', activeBtn: 'bg-white text-slate-900 border-2 border-slate-800' },
         { key: 'dang_xu_ly', label: 'Đang xử lý', badge: 'bg-indigo-100 text-indigo-800 border-indigo-200', activeBtn: 'bg-indigo-600 text-white' },
         { key: 'da_xuat', label: 'Đã xuất', badge: 'bg-amber-100 text-amber-900 border-amber-300', activeBtn: 'bg-amber-400 text-slate-900' },
+        { key: 'xuat_off', label: 'Xuất OFF', badge: 'bg-[#E7C8FA] text-[#3B0764] border-[#C084FC]', activeBtn: 'bg-[#7E22CE] text-white' },
         { key: 'hoan_tat', label: 'Hoàn tất', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200', activeBtn: 'bg-emerald-600 text-white' },
         { key: 'nhap_tra', label: 'Nhập trả', badge: 'bg-orange-100 text-orange-800 border-orange-200', activeBtn: 'bg-orange-500 text-white' },
         { key: 'da_huy', label: 'Đã hủy', badge: 'bg-rose-100 text-rose-800 border-rose-200', activeBtn: 'bg-rose-600 text-white' },
@@ -3922,10 +3928,12 @@
         if (cancelledCountBadge) cancelledCountBadge.textContent = String(cancelledCount);
 
         const chuaHuyCount = erpOrders.filter(o => !['da_huy', 'nhap_tra', 'hoan_tat'].includes(o.erpStatus || 'tao_moi')).length;
+        const xuatOffCount = erpOrders.filter(o => (o.erpStatus || 'tao_moi') === 'xuat_off').length;
         const hoanTatCount = erpOrders.filter(o => o.erpStatus === 'hoan_tat').length;
         const daHuyNhomCount = erpOrders.filter(o => ['da_huy', 'nhap_tra'].includes(o.erpStatus || 'tao_moi')).length;
         const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
         setTxt('erpCountChuaHuy', chuaHuyCount);
+        setTxt('erpCountXuatOff', xuatOffCount);
         setTxt('erpCountHoanTat', hoanTatCount);
         setTxt('erpCountDaHuyNhom', daHuyNhomCount);
       }
@@ -4239,9 +4247,15 @@
         syncErpSortOptions();
         document.querySelectorAll('.erp-filter-btn').forEach((btn) => {
           const active = btn.dataset.erpFilter === filterKey;
-          btn.className = active
-            ? 'erp-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-xs'
-            : 'erp-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50';
+          if (btn.dataset.erpFilter === 'xuat_off') {
+            btn.className = active
+              ? 'erp-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#7E22CE] text-white shadow-xs'
+              : 'erp-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#E7C8FA]/60 border border-[#C084FC] text-[#3B0764] hover:bg-[#E7C8FA]';
+          } else {
+            btn.className = active
+              ? 'erp-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-xs'
+              : 'erp-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50';
+          }
         });
         renderOrders();
       }
@@ -4260,6 +4274,7 @@
             const isCancelledOrReturned = eStatus === 'da_huy' || eStatus === 'nhap_tra';
             const isDone = eStatus === 'hoan_tat';
             if (state.erpFilter === 'chua_huy' && (isCancelledOrReturned || isDone)) return false;
+            if (state.erpFilter === 'xuat_off' && eStatus !== 'xuat_off') return false;
             if (state.erpFilter === 'hoan_tat' && !isDone) return false;
             if (state.erpFilter === 'da_huy_nhap_tra' && !isCancelledOrReturned) return false;
           } else {
@@ -4291,7 +4306,7 @@
               return getTs(b.createdAt) - getTs(a.createdAt);
             }
             if (mode === 'status_priority') {
-              const rank = { tao_moi: 1, dang_xu_ly: 2, da_xuat: 3, tao_lai: 4, hoan_tat: 5, da_huy: 6, nhap_tra: 7 };
+              const rank = { tao_moi: 1, dang_xu_ly: 2, da_xuat: 3, xuat_off: 4, tao_lai: 5, hoan_tat: 6, da_huy: 7, nhap_tra: 8 };
               const rA = rank[a.erpStatus || 'tao_moi'] || 99;
               const rB = rank[b.erpStatus || 'tao_moi'] || 99;
               if (rA !== rB) return rA - rB;
@@ -4647,11 +4662,12 @@ Cam kết: ${order.deadline}`,
             const stMeta = getStatusMeta(order.status);
             const isCancelled = order.status === 'cancelled';
             const isClosed = isCancelled && !order.expanded;
+            const isXuatOff = order.status === 'success' && (order.erpStatus || 'tao_moi') === 'xuat_off';
             const al = getOrderAlertStatus(order);
             return `
-              <article data-order-card-id="${escapeHtml(order.id)}" class="rounded-2xl border p-5 shadow-sm transition-all flex flex-col justify-between gap-4 ${isCancelled ? 'bg-slate-50/90 border-slate-200 opacity-85' : order.status === 'success' ? 'bg-white border-emerald-200' : 'bg-white border-slate-200 hover:shadow-md'}">
+              <article data-order-card-id="${escapeHtml(order.id)}" ${isXuatOff ? 'style="background-color:#E7C8FA;"' : ''} class="rounded-2xl border p-5 shadow-sm transition-all flex flex-col justify-between gap-4 ${isCancelled ? 'bg-slate-50/90 border-slate-200 opacity-85' : isXuatOff ? 'border-[#C084FC] text-[#2E1065]' : order.status === 'success' ? 'bg-white border-emerald-200' : 'bg-white border-slate-200 hover:shadow-md'}">
                 <div>
-                  <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+                  <div class="flex items-start justify-between gap-2 pb-3 border-b ${isXuatOff ? 'border-[#C084FC]/60' : 'border-slate-100'}">
                     <div class="flex items-center gap-2 flex-wrap">
                       <span data-dblclick-link="${escapeHtml(link)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-mono text-sm font-bold cursor-pointer hover:underline" title="Nhấn đúp (double click) để mở link NewCRM">
                         ${escapeHtml(order.code)}
@@ -4747,12 +4763,33 @@ Cam kết: ${order.deadline}`,
                           ` : ''}
                         </dd>
                       </div>
+                      ${isXuatOff ? `
+                        <div class="flex items-start gap-2.5 pt-1">
+                          <dt class="text-[#3B0764] w-40 shrink-0 text-xs font-bold pt-0.5">Ghi Chú xuất OFF:</dt>
+                          <dd class="flex-1 space-y-1.5">
+                            ${order._editingXuatOffNote ? `
+                              <div class="space-y-1.5">
+                                <textarea data-xuat-off-note-input="${escapeHtml(order.id)}" rows="2" class="w-full rounded-lg border border-[#9333EA] bg-white px-2.5 py-1.5 text-xs text-[#2E1065] focus:outline-none focus:ring-2 focus:ring-[#9333EA]" placeholder="Nhập ghi chú xuất OFF...">${escapeHtml(order.xuatOffNote || '')}</textarea>
+                                <div class="flex items-center gap-1.5">
+                                  <button type="button" data-action="save-xuat-off-note" data-id="${escapeHtml(order.id)}" class="px-2.5 py-1 rounded-lg bg-[#7E22CE] hover:bg-[#6B21A8] text-white text-[11px] font-bold">Cập nhật</button>
+                                  <button type="button" data-action="cancel-xuat-off-note" data-id="${escapeHtml(order.id)}" class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-white text-[#3B0764] border border-[#C084FC] text-[11px] font-semibold">Hủy</button>
+                                </div>
+                              </div>
+                            ` : `
+                              <div class="flex items-start justify-between gap-2 text-[#2E1065] bg-white/80 rounded-lg px-2.5 py-1.5 text-xs border border-[#C084FC]">
+                                <span class="flex-1 break-words ${order.xuatOffNote ? 'font-medium' : 'italic text-[#6B21A8]/80'}">${escapeHtml(order.xuatOffNote || 'Chưa có ghi chú xuất OFF')}</span>
+                                <button type="button" data-action="open-xuat-off-note" data-id="${escapeHtml(order.id)}" class="shrink-0 px-2 py-0.5 rounded bg-[#7E22CE]/10 border border-[#C084FC] hover:bg-[#7E22CE]/20 text-[11px] font-semibold text-[#3B0764]">Sửa</button>
+                              </div>
+                            `}
+                          </dd>
+                        </div>
+                      ` : ''}
                     </dl>
                   `}
                 </div>
 
                 <!-- Nút Trạng Thái (Theo dõi vs Đã đẩy ERP) -->
-                <div class="pt-3 border-t border-slate-100 space-y-3">
+                <div class="pt-3 border-t ${isXuatOff ? 'border-[#C084FC]/60' : 'border-slate-100'} space-y-3">
                   ${order.status === 'success' ? `
                     <div class="space-y-2">
                       <div class="flex items-center justify-between gap-2">
@@ -4849,9 +4886,10 @@ Cam kết: ${order.deadline}`,
             ordersTableBody.innerHTML = list.map((order) => {
               const link = buildOrderLink(order.code);
               const soList = getOrderSoList(order);
+              const isXuatOff = (order.erpStatus || 'tao_moi') === 'xuat_off';
               const em = getErpStatusMeta(order.erpStatus || 'tao_moi');
               return `
-                <tr data-order-card-id="${escapeHtml(order.id)}" class="hover:bg-slate-50/70 align-top">
+                <tr data-order-card-id="${escapeHtml(order.id)}" ${isXuatOff ? 'style="background-color:#E7C8FA;"' : ''} class="${isXuatOff ? 'text-[#2E1065]' : 'hover:bg-slate-50/70'} align-top">
                   <td class="py-2.5 px-2.5 whitespace-nowrap">
                     <div class="flex flex-col items-start gap-1.5">
                       <div class="font-mono font-bold text-amber-800 text-xs">${order.code && order.code.includes('CD') ? `<span data-dblclick-link="${escapeHtml(link)}" class="cursor-pointer hover:underline decoration-amber-600 select-all" title="Nhấn đúp (double click) để mở link NewCRM">${escapeHtml(order.code)}</span>` : '<span class="text-slate-400 font-normal">-</span>'}</div>
@@ -4897,6 +4935,25 @@ Cam kết: ${order.deadline}`,
                         <button type="button" data-action="open-inline-note" data-id="${escapeHtml(order.id)}" class="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-amber-50 text-[10px] font-semibold text-slate-700">Sửa</button>
                       </div>
                     `}
+                    ${isXuatOff ? `
+                      <div class="pt-1.5 border-t border-[#C084FC]/70 space-y-1">
+                        <div class="text-[10px] font-bold text-[#3B0764]">Ghi Chú xuất OFF:</div>
+                        ${order._editingXuatOffNote ? `
+                          <div class="space-y-1">
+                            <textarea data-xuat-off-note-input="${escapeHtml(order.id)}" rows="2" class="w-48 rounded-lg border border-[#9333EA] bg-white px-2 py-1 text-xs text-[#2E1065]" placeholder="Nhập ghi chú xuất OFF...">${escapeHtml(order.xuatOffNote || '')}</textarea>
+                            <div class="flex gap-1">
+                              <button type="button" data-action="save-xuat-off-note" data-id="${escapeHtml(order.id)}" class="px-2 py-0.5 rounded bg-[#7E22CE] text-white text-[10px] font-bold">Cập nhật</button>
+                              <button type="button" data-action="cancel-xuat-off-note" data-id="${escapeHtml(order.id)}" class="px-2 py-0.5 rounded bg-white text-[#3B0764] border border-[#C084FC] text-[10px] font-semibold">Hủy</button>
+                            </div>
+                          </div>
+                        ` : `
+                          <div class="flex items-start gap-1.5 bg-white/80 rounded-lg px-2 py-1 border border-[#C084FC]">
+                            <span class="flex-1 break-words text-[11px] ${order.xuatOffNote ? 'text-[#2E1065] font-medium' : 'italic text-[#6B21A8]/80'}">${escapeHtml(order.xuatOffNote || 'Chưa có ghi chú')}</span>
+                            <button type="button" data-action="open-xuat-off-note" data-id="${escapeHtml(order.id)}" class="shrink-0 px-1.5 py-0.5 rounded bg-[#7E22CE]/10 border border-[#C084FC] text-[10px] font-semibold text-[#3B0764]">Sửa</button>
+                          </div>
+                        `}
+                      </div>
+                    ` : ''}
                     ${(order.recreatedFromId || order.recreatedToId) ? `
                       <div class="flex flex-wrap gap-1">
                         ${order.recreatedFromId ? `<button type="button" data-action="jump-order" data-target-id="${escapeHtml(order.recreatedFromId)}" data-target-filter="da_huy_nhap_tra" class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">Đơn cũ</button>` : ''}
@@ -5798,6 +5855,7 @@ Cam kết: ${order.deadline}`,
             payload.erpCodes = getOrderSoList(prev);
             mergeSoCodesIntoOrder(payload, payload.notes);
             payload.erpStatus = prev.erpStatus;
+            payload.xuatOffNote = prev.xuatOffNote || '';
             const fromNoteDeliv = prev.status === 'success' ? extractDeliveryTimeFromNotes(payload.notes) : '';
             payload.deliveryTime = fromNoteDeliv || prev.deliveryTime;
             if (fromNoteDeliv) payload.deadline = fromNoteDeliv;
@@ -6001,6 +6059,38 @@ Cam kết: ${order.deadline}`,
               }
               saveState();
               showToast('Đã cập nhật ghi chú!', 'success');
+            }
+            renderOrders();
+          }
+        } else if (action === 'open-xuat-off-note') {
+          const ord = state.orders.find(o => o.id === btn.dataset.id);
+          if (ord) {
+            ord._editingXuatOffNote = true;
+            renderOrders();
+            setTimeout(() => {
+              const ta = document.querySelector(`[data-xuat-off-note-input="${ord.id}"]`);
+              if (ta) ta.focus();
+            }, 20);
+          }
+        } else if (action === 'cancel-xuat-off-note') {
+          const ord = state.orders.find(o => o.id === btn.dataset.id);
+          if (ord) {
+            ord._editingXuatOffNote = false;
+            renderOrders();
+          }
+        } else if (action === 'save-xuat-off-note') {
+          const ord = state.orders.find(o => o.id === btn.dataset.id);
+          if (ord) {
+            const ta = document.querySelector(`[data-xuat-off-note-input="${ord.id}"]`);
+            const newText = ta ? ta.value.trim() : '';
+            const prevText = ord.xuatOffNote || '';
+            ord._editingXuatOffNote = false;
+            if (newText !== prevText) {
+              pushUndoSnapshot(`Sửa ghi chú xuất OFF ${ord.code}`);
+              ord.xuatOffNote = newText;
+              addNoteHistory(ord, 'Ghi Chú xuất OFF', `${prevText || 'Trống'} ➜ ${newText || 'Trống'}`);
+              saveState();
+              showToast('Đã cập nhật Ghi Chú xuất OFF!', 'success');
             }
             renderOrders();
           }
